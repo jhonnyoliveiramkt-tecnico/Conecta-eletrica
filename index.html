@@ -24,6 +24,10 @@
     .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
     .hint{font-size:13px;color:#64748b}
     .pill{background:#fef3c7;border-radius:99px;padding:5px 10px;font-size:12px}
+    .role-badge{display:inline-block;padding:4px 12px;border-radius:99px;font-size:13px;font-weight:700;vertical-align:middle;margin-left:8px}
+    .role-cliente{background:#dbeafe;color:#1e40af}
+    .role-eletricista{background:#d1fae5;color:#065f46}
+    .role-admin{background:#fef3c7;color:#92400e}
     .alert{background:#fef3c7;padding:13px;border-radius:12px;margin:12px 0}
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
     .price{font-size:26px;font-weight:800;margin:10px 0}
@@ -36,7 +40,7 @@
     <div class="row">
       <div>
         <h1>⚡ Conecta Elétrica <b>IA</b></h1>
-        <p>Presidente Prudente, SP · Conectado ao Supabase</p>
+        <p id="headerSub">Presidente Prudente, SP · Conectado ao Supabase</p>
       </div>
       <button id="logout" class="muted hide" onclick="logout()">Sair</button>
     </div>
@@ -158,6 +162,11 @@
     function money(n){ return Number(n || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' }); }
     function alertMsg(s){ $('message').textContent = s; $('message').classList.remove('hide'); }
     function authMode(m){ $('login').classList.toggle('hide', m !== 'login'); $('register').classList.toggle('hide', m !== 'register'); $('message').classList.add('hide'); }
+    function roleLabel(r){
+      if(r === 'eletricista') return 'Eletricista';
+      if(r === 'admin') return 'Admin';
+      return 'Cliente';
+    }
 
     async function loadSession(){
       const { data: { user } } = await sb.auth.getUser();
@@ -170,13 +179,16 @@
         const { data: el } = await sb.from('electricians').select('*').eq('id', user.id).maybeSingle();
         electrician = el;
       }
+      const rLabel = roleLabel(profile.role);
+      const rClass = 'role-' + (['cliente','eletricista','admin'].includes(profile.role) ? profile.role : 'cliente');
       $('auth').classList.add('hide');
       $('app').classList.remove('hide');
       $('logout').classList.remove('hide');
       $('nav').classList.remove('hide');
       $('adminbtn').classList.toggle('hide', profile.role !== 'admin');
       $('requestbtn').classList.toggle('hide', profile.role !== 'cliente');
-      $('welcome').textContent = 'Olá, ' + profile.full_name + '!';
+      $('welcome').innerHTML = `Olá, ${text(profile.full_name)}! <span class="role-badge ${rClass}">${rLabel}</span>`;
+      $('headerSub').textContent = `Presidente Prudente, SP · Conta: ${rLabel}`;
       $('message').classList.add('hide');
       show(profile.role === 'cliente' ? 'request' : 'jobs');
     }
@@ -223,6 +235,7 @@
       $('app').classList.add('hide');
       $('logout').classList.add('hide');
       $('nav').classList.add('hide');
+      $('headerSub').textContent = 'Presidente Prudente, SP · Conectado ao Supabase';
       $('message').classList.add('hide');
       authMode('login');
     }
