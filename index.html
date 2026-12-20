@@ -13,17 +13,20 @@
     header p{color:#b9c5d7;margin:5px 0}
     main{max-width:900px;margin:auto;padding:18px}
     .card{background:white;border-radius:17px;padding:20px;margin:14px 0;box-shadow:0 2px 10px #17203312}
+    .subcard{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:10px 0}
     input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;margin:6px 0 14px}
     label{font-size:14px;font-weight:650}
-    button{border:0;border-radius:10px;padding:12px 16px;background:#fbbf24;color:#111827;font-weight:750;cursor:pointer;margin:3px}
-    button.dark{background:#172033;color:white}
-    button.green{background:#047857;color:white}
+    button,.btn{display:inline-block;border:0;border-radius:10px;padding:12px 16px;background:#fbbf24;color:#111827;font-weight:750;cursor:pointer;margin:3px 3px 3px 0;text-decoration:none;font-size:14px}
+    button.dark,.btn.dark{background:#172033;color:white}
+    button.green,.btn.green{background:#047857;color:white}
+    button.wa,.btn.wa{background:#16a34a;color:white}
     button.muted{background:#e2e8f0}
     button:disabled{opacity:.5}
     nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
     .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
     .hint{font-size:13px;color:#64748b}
-    .pill{background:#fef3c7;border-radius:99px;padding:5px 10px;font-size:12px}
+    .pill{background:#fef3c7;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:700}
+    .pill.ok{background:#d1fae5;color:#065f46}
     .role-badge{display:inline-block;padding:4px 12px;border-radius:99px;font-size:13px;font-weight:700;vertical-align:middle;margin-left:8px}
     .role-cliente{background:#dbeafe;color:#1e40af}
     .role-eletricista{background:#d1fae5;color:#065f46}
@@ -45,9 +48,10 @@
       <button id="logout" class="muted hide" onclick="logout()">Sair</button>
     </div>
     <nav id="nav" class="hide">
-      <button onclick="show('jobs')">Oportunidades</button>
-      <button onclick="show('proposals')">Propostas</button>
+      <button id="jobsbtn" onclick="show('jobs')">Oportunidades</button>
+      <button id="proposalsbtn" onclick="show('proposals')">Minhas propostas</button>
       <button id="requestbtn" class="hide" onclick="show('request')">Solicitar serviço</button>
+      <button id="ordersbtn" class="hide" onclick="show('orders')">Meus pedidos</button>
       <button id="adminbtn" class="hide" onclick="show('admin')">Administração</button>
     </nav>
   </header>
@@ -82,7 +86,7 @@
           <label>Nome completo<input id="name" required></label>
           <label>E-mail<input id="email" type="email" required></label>
           <label>Senha (mínimo 6 caracteres)<input id="pass" type="password" minlength="6" required></label>
-          <label>WhatsApp<input id="phone" type="tel" required></label>
+          <label>WhatsApp<input id="phone" type="tel" required placeholder="18999999999"></label>
           <label>Cidade<input id="city" value="Presidente Prudente" required></label>
           <div id="professional">
             <label>Bairro atendido<input id="region" placeholder="Ex.: Centro"></label>
@@ -122,11 +126,14 @@
             <button class="green">Publicar pedido</button>
           </form>
         </div>
+      </div>
+
+      <div id="orders" class="hide">
         <h2>Meus pedidos e propostas recebidas</h2>
         <div id="customerOrders"></div>
       </div>
 
-      <div id="jobs">
+      <div id="jobs" class="hide">
         <div class="row">
           <h2>Pedidos em aberto</h2>
           <button id="availability" class="green" onclick="toggleAvailability()">● Disponível</button>
@@ -135,7 +142,7 @@
       </div>
 
       <div id="proposals" class="hide">
-        <h2>Minhas propostas</h2>
+        <h2>Minhas propostas enviadas</h2>
         <div id="proposalList"></div>
       </div>
 
@@ -162,6 +169,7 @@
     function money(n){ return Number(n || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' }); }
     function alertMsg(s){ $('message').textContent = s; $('message').classList.remove('hide'); }
     function authMode(m){ $('login').classList.toggle('hide', m !== 'login'); $('register').classList.toggle('hide', m !== 'register'); $('message').classList.add('hide'); }
+    function cleanPhone(p){ const d = String(p || '').replace(/\D/g,''); return d.length >= 10 && !d.startsWith('55') ? '55' + d : d; }
     function roleLabel(r){
       if(r === 'eletricista') return 'Eletricista';
       if(r === 'admin') return 'Admin';
@@ -179,18 +187,28 @@
         const { data: el } = await sb.from('electricians').select('*').eq('id', user.id).maybeSingle();
         electrician = el;
       }
+      const isClient = profile.role === 'cliente';
+      const isElec = profile.role === 'eletricista';
+      const isAdmin = profile.role === 'admin';
       const rLabel = roleLabel(profile.role);
       const rClass = 'role-' + (['cliente','eletricista','admin'].includes(profile.role) ? profile.role : 'cliente');
+
       $('auth').classList.add('hide');
       $('app').classList.remove('hide');
       $('logout').classList.remove('hide');
       $('nav').classList.remove('hide');
-      $('adminbtn').classList.toggle('hide', profile.role !== 'admin');
-      $('requestbtn').classList.toggle('hide', profile.role !== 'cliente');
+
+      $('jobsbtn').classList.toggle('hide', isClient);
+      $('proposalsbtn').classList.toggle('hide', isClient);
+      $('requestbtn').classList.toggle('hide', !isClient);
+      $('ordersbtn').classList.toggle('hide', !isClient);
+      $('adminbtn').classList.toggle('hide', !isAdmin);
+
       $('welcome').innerHTML = `Olá, ${text(profile.full_name)}! <span class="role-badge ${rClass}">${rLabel}</span>`;
       $('headerSub').textContent = `Presidente Prudente, SP · Conta: ${rLabel}`;
       $('message').classList.add('hide');
-      show(profile.role === 'cliente' ? 'request' : 'jobs');
+
+      show(isClient ? 'orders' : (isAdmin ? 'admin' : 'jobs'));
     }
 
     async function login(e){
@@ -241,7 +259,7 @@
     }
 
     async function show(tab){
-      for(const t of ['jobs','proposals','admin','request']) $(t).classList.toggle('hide', t !== tab);
+      for(const t of ['jobs','proposals','admin','request','orders']) $(t).classList.toggle('hide', t !== tab);
       const isPendingElec = profile.role === 'eletricista' && (!electrician || !electrician.approved);
       $('pending').classList.toggle('hide', !isPendingElec);
       $('jobs').classList.toggle('hide', tab !== 'jobs' || isPendingElec);
@@ -252,7 +270,7 @@
       }
       if(tab === 'jobs') await renderJobs();
       if(tab === 'proposals') await renderProposals();
-      if(tab === 'request') await renderCustomer();
+      if(tab === 'orders') await renderCustomer();
       if(tab === 'admin') await renderAdmin();
     }
 
@@ -278,8 +296,8 @@
       if(error) return alertMsg('Erro ao publicar pedido: ' + error.message);
       e.target.reset();
       $('reqPrice').value = 200;
-      alertMsg('✅ Pedido publicado no Supabase!');
-      await renderCustomer();
+      alertMsg('✅ Pedido publicado! Acompanhe as propostas aqui em Meus pedidos.');
+      await show('orders');
     }
 
     async function renderJobs(){
@@ -323,15 +341,20 @@
 
     async function renderProposals(){
       const { data: list, error } = await sb.from('proposals')
-        .select('*').order('created_at', { ascending: false });
+        .select('*').eq('electrician_id', current.id).order('created_at', { ascending: false });
       if(error) return alertMsg('Erro ao buscar propostas: ' + error.message);
-      $('proposalList').innerHTML = (list || []).length ? list.map(p => `
-        <div class="card">
-          <strong>Proposta #${text(p.id.slice(0,8))}</strong>
-          <p>${money(p.proposed_price)}</p>
-          <small>Status: <b>${text(p.status)}</b></small>
-        </div>
-      `).join('') : '<div class="card">Nenhuma proposta encontrada.</div>';
+      const { data: reqs } = await sb.from('service_requests').select('id,service_type,neighborhood,status');
+      const reqMap = Object.fromEntries((reqs || []).map(r => [r.id, r]));
+      $('proposalList').innerHTML = (list || []).length ? list.map(p => {
+        const req = reqMap[p.request_id];
+        return `
+          <div class="card">
+            <span class="pill ${p.status === 'aceita' ? 'ok' : ''}">${text(p.status)}</span>
+            <h3>${req ? text(req.service_type) : 'Proposta #' + text(p.id.slice(0,8))}</h3>
+            <p>${req ? '📍 ' + text(req.neighborhood) + ' · ' : ''}Valor enviado: <b>${money(p.proposed_price)}</b></p>
+          </div>
+        `;
+      }).join('') : '<div class="card">Você ainda não enviou nenhuma proposta.</div>';
     }
 
     async function renderCustomer(){
@@ -339,23 +362,47 @@
         .select('*').eq('client_id', current.id).order('created_at', { ascending: false });
       if(error) return alertMsg('Erro ao buscar seus pedidos: ' + error.message);
       const { data: offers } = await sb.from('proposals').select('*');
+      const { data: profs } = await sb.from('profiles').select('id,full_name,phone');
+      const profMap = Object.fromEntries((profs || []).map(pr => [pr.id, pr]));
+
       $('customerOrders').innerHTML = (mine || []).length ? mine.map(r => {
         const myOffers = (offers || []).filter(p => p.request_id === r.id);
         return `
           <div class="card">
-            <h3>${text(r.service_type)}</h3>
+            <div class="row">
+              <h3>${text(r.service_type)}</h3>
+              <span class="pill ${r.status === 'em_andamento' ? 'ok' : ''}">${text(r.status)}</span>
+            </div>
             <p>📍 ${text(r.neighborhood)} · ${text(r.description)}</p>
-            <p>Preço sugerido: <b>${money(r.suggested_price)}</b> · Status: <b>${text(r.status)}</b></p>
+            <p>Preço sugerido: <b>${money(r.suggested_price)}</b></p>
             <h4>Propostas recebidas (${myOffers.length})</h4>
-            ${myOffers.length ? myOffers.map(p => `
-              <div class="card">
-                <b>${money(p.proposed_price)}</b> · Status: ${text(p.status)}
-                ${p.status === 'pendente' ? `<br><button class="green" onclick="chooseProposal('${r.id}','${p.id}', ${p.proposed_price})">Escolher profissional</button>` : ''}
-              </div>
-            `).join('') : '<p class="hint">Ainda não há propostas para este pedido.</p>'}
+            ${myOffers.length ? myOffers.map(p => {
+              const elProf = profMap[p.electrician_id];
+              const elName = elProf?.full_name || ('Eletricista #' + p.electrician_id.slice(0,6));
+              const waPhone = cleanPhone(elProf?.phone);
+              const waMsg = encodeURIComponent(`Olá ${elName}, escolhi sua proposta de ${money(p.proposed_price)} para ${r.service_type} (${r.neighborhood}) no Conecta Elétrica IA.`);
+              return `
+                <div class="subcard">
+                  <div class="row">
+                    <div>
+                      <strong>⚡ ${text(elName)}</strong><br>
+                      <b>${money(p.proposed_price)}</b> · Status: <b>${text(p.status)}</b>
+                    </div>
+                    <div>
+                      ${p.status === 'pendente' && r.status === 'aberto'
+                        ? `<button class="green" onclick="chooseProposal('${r.id}','${p.id}', ${p.proposed_price})">Escolher profissional</button>`
+                        : ''}
+                      ${p.status === 'aceita' && waPhone
+                        ? `<a class="btn wa" target="_blank" href="https://wa.me/${waPhone}?text=${waMsg}">Chamar no WhatsApp</a>`
+                        : ''}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('') : '<p class="hint">Ainda não há propostas para este pedido.</p>'}
           </div>
         `;
-      }).join('') : '<div class="card">Você ainda não publicou nenhum pedido.</div>';
+      }).join('') : '<div class="card">Você ainda não publicou nenhum pedido. Clique em <b>Solicitar serviço</b> para começar.</div>';
     }
 
     async function chooseProposal(requestId, proposalId, amount){
