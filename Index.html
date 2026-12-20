@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Conecta Elétrica IA</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{font-family:system-ui,Arial;color:#172033;background:#f2f5f9}
+    *{box-sizing:border-box}body{margin:0}
+    header{background:#101827;color:white;padding:20px}
+    header h1{margin:0;font-size:24px}header b{color:#fbbf24}
+    header p{color:#b9c5d7;margin:5px 0}
+    main{max-width:900px;margin:auto;padding:18px}
+    .card{background:white;border-radius:17px;padding:20px;margin:14px 0;box-shadow:0 2px 10px #17203312}
+    input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;margin:6px 0 14px}
+    label{font-size:14px;font-weight:650}
+    button{border:0;border-radius:10px;padding:12px 16px;background:#fbbf24;color:#111827;font-weight:750;cursor:pointer;margin:3px}
+    button.dark{background:#172033;color:white}
+    button.green{background:#047857;color:white}
+    button.muted{background:#e2e8f0}
+    button:disabled{opacity:.5}
+    nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+    .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+    .hint{font-size:13px;color:#64748b}
+    .pill{background:#fef3c7;border-radius:99px;padding:5px 10px;font-size:12px}
+    .alert{background:#fef3c7;padding:13px;border-radius:12px;margin:12px 0}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+    .price{font-size:26px;font-weight:800;margin:10px 0}
+    h2{margin-top:8px}.hide{display:none}small{color:#64748b}
+    footer{margin:30px 0;font-size:12px;color:#64748b}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <div>
+        <h1>⚡ Conecta Elétrica <b>IA</b></h1>
+        <p>Presidente Prudente, SP · Conectado ao Supabase</p>
+      </div>
+      <button id="logout" class="muted hide" onclick="logout()">Sair</button>
+    </div>
+    <nav id="nav" class="hide">
+      <button onclick="show('jobs')">Oportunidades</button>
+      <button onclick="show('proposals')">Propostas</button>
+      <button id="requestbtn" class="hide" onclick="show('request')">Solicitar serviço</button>
+      <button id="adminbtn" class="hide" onclick="show('admin')">Administração</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="message" class="alert hide"></div>
+
+    <section id="auth" class="card">
+      <div class="row">
+        <button onclick="authMode('login')">Entrar</button>
+        <button onclick="authMode('register')">Criar conta</button>
+      </div>
+
+      <div id="login">
+        <h2>Entrar</h2>
+        <form onsubmit="login(event)">
+          <label>E-mail<input id="lemail" type="email" required autocomplete="username"></label>
+          <label>Senha<input id="lpass" type="password" required autocomplete="current-password"></label>
+          <button class="dark">Acessar</button>
+        </form>
+      </div>
+
+      <div id="register" class="hide">
+        <h2>Criar conta</h2>
+        <form onsubmit="register(event)">
+          <label>Perfil
+            <select id="role" onchange="document.getElementById('professional').classList.toggle('hide',this.value!=='eletricista')">
+              <option value="eletricista">Eletricista</option>
+              <option value="cliente">Cliente</option>
+            </select>
+          </label>
+          <label>Nome completo<input id="name" required></label>
+          <label>E-mail<input id="email" type="email" required></label>
+          <label>Senha (mínimo 6 caracteres)<input id="pass" type="password" minlength="6" required></label>
+          <label>WhatsApp<input id="phone" type="tel" required></label>
+          <label>Cidade<input id="city" value="Presidente Prudente" required></label>
+          <div id="professional">
+            <label>Bairro atendido<input id="region" placeholder="Ex.: Centro"></label>
+            <label>Especialidade
+              <select id="specialty">
+                <option>Instalações</option>
+                <option>Manutenção</option>
+                <option>Quadros elétricos</option>
+                <option>Inspeções</option>
+              </select>
+            </label>
+          </div>
+          <button>Cadastrar</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="app" class="hide">
+      <h2 id="welcome"></h2>
+      <div id="pending" class="alert hide">Seu cadastro de eletricista aguarda aprovação do administrador.</div>
+
+      <div id="request" class="hide">
+        <div class="card">
+          <h2>Solicitar serviço elétrico</h2>
+          <form onsubmit="createRequest(event)">
+            <label>Serviço
+              <select id="reqService">
+                <option>Instalação de ventilador de teto</option>
+                <option>Troca de chuveiro</option>
+                <option>Instalação de 3 tomadas</option>
+                <option>Outro serviço elétrico</option>
+              </select>
+            </label>
+            <label>Bairro<input id="reqDistrict" required placeholder="Ex.: Centro"></label>
+            <label>Preço sugerido (R$)<input id="reqPrice" type="number" min="1" step="0.01" value="200" required></label>
+            <label>Descrição / Quando precisa?<textarea id="reqNotes" rows="3" placeholder="Ex.: Amanhã à tarde. Descreva o serviço"></textarea></label>
+            <button class="green">Publicar pedido</button>
+          </form>
+        </div>
+        <h2>Meus pedidos e propostas recebidas</h2>
+        <div id="customerOrders"></div>
+      </div>
+
+      <div id="jobs">
+        <div class="row">
+          <h2>Pedidos em aberto</h2>
+          <button id="availability" class="green" onclick="toggleAvailability()">● Disponível</button>
+        </div>
+        <div id="joblist" class="grid"></div>
+      </div>
+
+      <div id="proposals" class="hide">
+        <h2>Minhas propostas</h2>
+        <div id="proposalList"></div>
+      </div>
+
+      <div id="admin" class="hide">
+        <h2>Gerenciar eletricistas</h2>
+        <div id="userList"></div>
+        <h2>Todas as propostas</h2>
+        <div id="allProposals"></div>
+      </div>
+    </section>
+
+    <footer>Conecta Elétrica IA · Conectado ao banco de dados Supabase.</footer>
+  </main>
+
+  <script>
+    const SUPABASE_URL = 'https://whzspenxrwlxfayywsp.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_nWohJIOBh-b2GqfRF_4a4g_FZ9s-0oP';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const $ = id => document.getElementById(id);
+    let current = null, profile = null, electrician = null;
+
+    function text(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function money(n){ return Number(n || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' }); }
+    function alertMsg(s){ $('message').textContent = s; $('message').classList.remove('hide'); }
+    function authMode(m){ $('login').classList.toggle('hide', m !== 'login'); $('register').classList.toggle('hide', m !== 'register'); $('message').classList.add('hide'); }
+
+    async function loadSession(){
+      const { data: { user } } = await sb.auth.getUser();
+      if(!user) return;
+      current = user;
+      const { data: p, error } = await sb.from('profiles').select('*').eq('id', user.id).single();
+      if(error || !p){ alertMsg('Erro ao carregar perfil: ' + (error?.message || 'não encontrado')); return; }
+      profile = p;
+      if(profile.role === 'eletricista'){
+        const { data: el } = await sb.from('electricians').select('*').eq('id', user.id).maybeSingle();
+        electrician = el;
+      }
+      $('auth').classList.add('hide');
+      $('app').classList.remove('hide');
+      $('logout').classList.remove('hide');
+      $('nav').classList.remove('hide');
+      $('adminbtn').classList.toggle('hide', profile.role !== 'admin');
+      $('requestbtn').classList.toggle('hide', profile.role !== 'cliente');
+      $('welcome').textContent = 'Olá, ' + profile.full_name + '!';
+      $('message').classList.add('hide');
+      show(profile.role === 'cliente' ? 'request' : 'jobs');
+    }
+
+    async function login(e){
+      e.preventDefault();
+      const { error } = await sb.auth.signInWithPassword({
+        email: $('lemail').value.trim(),
+        password: $('lpass').value
+      });
+      if(error) return alertMsg('Erro ao entrar: ' + error.message);
+      await loadSession();
+    }
+
+    async function register(e){
+      e.preventDefault();
+      const role = $('role').value;
+      const full_name = $('name').value.trim();
+      const phone = $('phone').value.trim();
+      const city = $('city').value.trim();
+      const { data, error } = await sb.auth.signUp({
+        email: $('email').value.trim(),
+        password: $('pass').value,
+        options: { data: { full_name, phone, role, city } }
+      });
+      if(error) return alertMsg('Erro ao cadastrar: ' + error.message);
+      if(role === 'eletricista' && data.user){
+        await sb.from('electricians').upsert({
+          id: data.user.id,
+          specialties: [$('specialty').value],
+          service_areas: $('region').value.trim() ? [$('region').value.trim()] : [],
+          available: true,
+          approved: false
+        });
+      }
+      alertMsg('Conta criada! Se o Supabase exigir confirmação de e-mail, confirme sua caixa de entrada e faça login.');
+      authMode('login');
+    }
+
+    async function logout(){
+      await sb.auth.signOut();
+      current = null; profile = null; electrician = null;
+      $('auth').classList.remove('hide');
+      $('app').classList.add('hide');
+      $('logout').classList.add('hide');
+      $('nav').classList.add('hide');
+      $('message').classList.add('hide');
+      authMode('login');
+    }
+
+    async function show(tab){
+      for(const t of ['jobs','proposals','admin','request']) $(t).classList.toggle('hide', t !== tab);
+      const isPendingElec = profile.role === 'eletricista' && (!electrician || !electrician.approved);
+      $('pending').classList.toggle('hide', !isPendingElec);
+      $('jobs').classList.toggle('hide', tab !== 'jobs' || isPendingElec);
+      $('availability').classList.toggle('hide', profile.role !== 'eletricista' || !electrician);
+      if(electrician){
+        $('availability').textContent = electrician.available ? '● Disponível' : '○ Indisponível';
+        $('availability').className = electrician.available ? 'green' : 'muted';
+      }
+      if(tab === 'jobs') await renderJobs();
+      if(tab === 'proposals') await renderProposals();
+      if(tab === 'request') await renderCustomer();
+      if(tab === 'admin') await renderAdmin();
+    }
+
+    async function toggleAvailability(){
+      if(!electrician) return;
+      const next = !electrician.available;
+      const { error } = await sb.from('electricians').update({ available: next }).eq('id', current.id);
+      if(error) return alertMsg('Erro ao atualizar disponibilidade: ' + error.message);
+      electrician.available = next;
+      show('jobs');
+    }
+
+    async function createRequest(e){
+      e.preventDefault();
+      const { error } = await sb.from('service_requests').insert({
+        client_id: current.id,
+        service_type: $('reqService').value,
+        neighborhood: $('reqDistrict').value.trim(),
+        suggested_price: Number($('reqPrice').value),
+        description: $('reqNotes').value.trim(),
+        status: 'aberto'
+      });
+      if(error) return alertMsg('Erro ao publicar pedido: ' + error.message);
+      e.target.reset();
+      $('reqPrice').value = 200;
+      alertMsg('✅ Pedido publicado no Supabase!');
+      await renderCustomer();
+    }
+
+    async function renderJobs(){
+      const { data: list, error } = await sb.from('service_requests')
+        .select('*').order('created_at', { ascending: false });
+      if(error) return alertMsg('Erro ao buscar pedidos: ' + error.message);
+      const abertos = (list || []).filter(r => r.status === 'aberto' || r.status === 'Aberto');
+      $('joblist').innerHTML = abertos.length ? abertos.map(j => `
+        <article class="card">
+          <span class="pill">${text(j.status)}</span>
+          <h3>${text(j.service_type)}</h3>
+          <p>📍 ${text(j.neighborhood)}<br>${text(j.description)}</p>
+          <div class="price">${money(j.suggested_price)}</div>
+          <p class="hint">Comissão (15%): ${money(j.suggested_price * 0.15)}</p>
+          ${profile.role === 'eletricista' ? `
+            <button class="green" ${electrician?.available ? '' : 'disabled'} onclick="offer('${j.id}', ${j.suggested_price})">Aceitar preço</button>
+            <button ${electrician?.available ? '' : 'disabled'} onclick="counter('${j.id}')">Contraproposta</button>
+            <div id="counter${j.id}" class="hide">
+              <label>Seu preço (R$)<input type="number" min="1" step="0.01" id="amount${j.id}"></label>
+              <button class="dark" onclick="offer('${j.id}', Number($('amount${j.id}').value))">Enviar</button>
+            </div>
+          ` : ''}
+        </article>
+      `).join('') : '<div class="card">Nenhum pedido em aberto no momento.</div>';
+    }
+
+    function counter(id){ $('counter' + id).classList.toggle('hide'); }
+
+    async function offer(requestId, amount){
+      if(!Number.isFinite(amount) || amount <= 0) return alertMsg('Informe um valor válido.');
+      const { error } = await sb.from('proposals').insert({
+        request_id: requestId,
+        electrician_id: current.id,
+        proposed_price: amount,
+        status: 'pendente'
+      });
+      if(error) return alertMsg('Erro ao enviar proposta: ' + error.message);
+      alertMsg('✅ Proposta enviada!');
+      show('proposals');
+    }
+
+    async function renderProposals(){
+      const { data: list, error } = await sb.from('proposals')
+        .select('*').order('created_at', { ascending: false });
+      if(error) return alertMsg('Erro ao buscar propostas: ' + error.message);
+      $('proposalList').innerHTML = (list || []).length ? list.map(p => `
+        <div class="card">
+          <strong>Proposta #${text(p.id.slice(0,8))}</strong>
+          <p>${money(p.proposed_price)}</p>
+          <small>Status: <b>${text(p.status)}</b></small>
+        </div>
+      `).join('') : '<div class="card">Nenhuma proposta encontrada.</div>';
+    }
+
+    async function renderCustomer(){
+      const { data: mine, error } = await sb.from('service_requests')
+        .select('*').eq('client_id', current.id).order('created_at', { ascending: false });
+      if(error) return alertMsg('Erro ao buscar seus pedidos: ' + error.message);
+      const { data: offers } = await sb.from('proposals').select('*');
+      $('customerOrders').innerHTML = (mine || []).length ? mine.map(r => {
+        const myOffers = (offers || []).filter(p => p.request_id === r.id);
+        return `
+          <div class="card">
+            <h3>${text(r.service_type)}</h3>
+            <p>📍 ${text(r.neighborhood)} · ${text(r.description)}</p>
+            <p>Preço sugerido: <b>${money(r.suggested_price)}</b> · Status: <b>${text(r.status)}</b></p>
+            <h4>Propostas recebidas (${myOffers.length})</h4>
+            ${myOffers.length ? myOffers.map(p => `
+              <div class="card">
+                <b>${money(p.proposed_price)}</b> · Status: ${text(p.status)}
+                ${p.status === 'pendente' ? `<br><button class="green" onclick="chooseProposal('${r.id}','${p.id}', ${p.proposed_price})">Escolher profissional</button>` : ''}
+              </div>
+            `).join('') : '<p class="hint">Ainda não há propostas para este pedido.</p>'}
+          </div>
+        `;
+      }).join('') : '<div class="card">Você ainda não publicou nenhum pedido.</div>';
+    }
+
+    async function chooseProposal(requestId, proposalId, amount){
+      const commission_rate = 0.15;
+      const { error: e1 } = await sb.from('proposals').update({ status: 'aceita' }).eq('id', proposalId);
+      if(e1) return alertMsg('Erro ao aceitar proposta: ' + e1.message);
+      await sb.from('service_requests').update({ status: 'em_andamento' }).eq('id', requestId);
+      await sb.from('bookings').insert({
+        proposal_id: proposalId,
+        total_amount: amount,
+        commission_rate,
+        commission_amount: Number((amount * commission_rate).toFixed(2)),
+        status: 'confirmado'
+      });
+      alertMsg('✅ Profissional escolhido e agendamento registrado!');
+      await renderCustomer();
+    }
+
+    async function renderAdmin(){
+      const { data: elecs } = await sb.from('electricians').select('*');
+      $('userList').innerHTML = (elecs || []).map(el => `
+        <div class="card row">
+          <div>
+            <strong>Eletricista #${text(el.id.slice(0,8))}</strong>
+            <p>${el.approved ? 'Aprovado' : 'Pendente'} · ${(el.specialties || []).join(', ')}</p>
+          </div>
+          <button class="dark" onclick="approve('${el.id}', ${!el.approved})">${el.approved ? 'Suspender' : 'Aprovar'}</button>
+        </div>
+      `).join('') || '<p class="hint">Nenhum eletricista encontrado.</p>';
+      const { data: allP } = await sb.from('proposals').select('*');
+      $('allProposals').innerHTML = (allP || []).map(p => `
+        <div class="card">${money(p.proposed_price)} · Status: <b>${text(p.status)}</b></div>
+      `).join('') || '<p>Sem propostas.</p>';
+    }
+
+    async function approve(id, nextState){
+      const { error } = await sb.from('electricians').update({ approved: nextState }).eq('id', id);
+      if(error) return alertMsg('Erro ao atualizar aprovação: ' + error.message);
+      await renderAdmin();
+    }
+
+    loadSession();
+  </script>
+</body>
+</html>
