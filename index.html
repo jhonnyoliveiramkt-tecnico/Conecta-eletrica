@@ -20,6 +20,7 @@
     button.dark,.btn.dark{background:#172033;color:white}
     button.green,.btn.green{background:#047857;color:white}
     button.wa,.btn.wa{background:#16a34a;color:white}
+    button.maps,.btn.maps{background:#2563eb;color:white}
     button.muted{background:#e2e8f0}
     button:disabled{opacity:.5}
     nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
@@ -121,6 +122,9 @@
               </select>
             </label>
             <label>Bairro<input id="reqDistrict" required placeholder="Ex.: Centro"></label>
+            <label>Endereço completo (visível ao eletricista só após você aceitá-lo)
+              <input id="reqAddress" required placeholder="Ex.: Rua Tenente Nicolau Maffei, 123 - Apto 4">
+            </label>
             <label>Preço sugerido (R$)<input id="reqPrice" type="number" min="1" step="0.01" value="200" required></label>
             <label>Descrição / Quando precisa?<textarea id="reqNotes" rows="3" placeholder="Ex.: Amanhã à tarde. Descreva o serviço"></textarea></label>
             <button class="green">Publicar pedido</button>
@@ -188,7 +192,6 @@
         electrician = el;
       }
       const isClient = profile.role === 'cliente';
-      const isElec = profile.role === 'eletricista';
       const isAdmin = profile.role === 'admin';
       const rLabel = roleLabel(profile.role);
       const rClass = 'role-' + (['cliente','eletricista','admin'].includes(profile.role) ? profile.role : 'cliente');
@@ -289,6 +292,7 @@
         client_id: current.id,
         service_type: $('reqService').value,
         neighborhood: $('reqDistrict').value.trim(),
+        address: $('reqAddress').value.trim(),
         suggested_price: Number($('reqPrice').value),
         description: $('reqNotes').value.trim(),
         status: 'aberto'
@@ -343,15 +347,36 @@
       const { data: list, error } = await sb.from('proposals')
         .select('*').eq('electrician_id', current.id).order('created_at', { ascending: false });
       if(error) return alertMsg('Erro ao buscar propostas: ' + error.message);
-      const { data: reqs } = await sb.from('service_requests').select('id,service_type,neighborhood,status');
+      const { data: reqs } = await sb.from('service_requests').select('id,client_id,service_type,neighborhood,address,description,status');
+      const { data: profs } = await sb.from('profiles').select('id,full_name,phone');
       const reqMap = Object.fromEntries((reqs || []).map(r => [r.id, r]));
+      const profMap = Object.fromEntries((profs || []).map(pr => [pr.id, pr]));
+
       $('proposalList').innerHTML = (list || []).length ? list.map(p => {
         const req = reqMap[p.request_id];
+        const cli = req ? profMap[req.client_id] : null;
+        const waPhone = cleanPhone(cli?.phone);
+        const addrText = req?.address ? `${req.address}, ${req.neighborhood}, Presidente Prudente - SP` : `${req?.neighborhood || ''}, Presidente Prudente - SP`;
+        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addrText)}`;
+        const waMsg = encodeURIComponent(`Olá ${cli?.full_name || ''}, sou ${profile.full_name} do Conecta Elétrica IA. Vi que você aceitou minha proposta de ${money(p.proposed_price)} para ${req?.service_type || 'o serviço'}. Podemos confirmar o horário?`);
+
         return `
           <div class="card">
             <span class="pill ${p.status === 'aceita' ? 'ok' : ''}">${text(p.status)}</span>
             <h3>${req ? text(req.service_type) : 'Proposta #' + text(p.id.slice(0,8))}</h3>
             <p>${req ? '📍 ' + text(req.neighborhood) + ' · ' : ''}Valor enviado: <b>${money(p.proposed_price)}</b></p>
+            ${p.status === 'aceita' && req ? `
+              <div class="subcard">
+                <strong>👤 Dados do cliente para o atendimento</strong>
+                <p style="margin:6px 0">
+                  <b>Cliente:</b> ${text(cli?.full_name || 'Não informado')}<br>
+                  <b>Telefone:</b> ${text(cli?.phone || 'Não informado')}<br>
+                  <b>Endereço:</b> ${text(req.address || 'Não informado — confirme pelo WhatsApp')} (${text(req.neighborhood)})
+                </p>
+                ${waPhone ? `<a class="btn wa" target="_blank" href="https://wa.me/${waPhone}?text=${waMsg}">Chamar no WhatsApp</a>` : ''}
+                <a class="btn maps" target="_blank" href="${mapsUrl}">Abrir no Google Maps</a>
+              </div>
+            ` : '<p class="hint">Endereço e telefone do cliente serão liberados assim que ele aceitar sua proposta.</p>'}
           </div>
         `;
       }).join('') : '<div class="card">Você ainda não enviou nenhuma proposta.</div>';
@@ -373,7 +398,7 @@
               <h3>${text(r.service_type)}</h3>
               <span class="pill ${r.status === 'em_andamento' ? 'ok' : ''}">${text(r.status)}</span>
             </div>
-            <p>📍 ${text(r.neighborhood)} · ${text(r.description)}</p>
+            <p>📍 ${text(r.neighborhood)}${r.address ? ' · ' + text(r.address) : ''}<br>${text(r.description)}</p>
             <p>Preço sugerido: <b>${money(r.suggested_price)}</b></p>
             <h4>Propostas recebidas (${myOffers.length})</h4>
             ${myOffers.length ? myOffers.map(p => {
